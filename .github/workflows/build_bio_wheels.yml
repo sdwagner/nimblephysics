@@ -93,6 +93,8 @@ jobs:
         run: |
           brew install cmake pkgconf boost eigen jsoncpp libccd assimp protobuf grpc abseil re2 c-ares \
             openssl@3 tinyxml2 urdfdom urdfdom_headers console_bridge ipopt lapack mpfr gmp google-benchmark
+          # The code includes <coin/...>, Homebrew's Ipopt installs its headers to include/coin-or.
+          ln -sfn "$(brew --prefix)/include/coin-or" "$(brew --prefix)/include/coin"
           git clone --depth 1 -b Release_1.5.4 https://github.com/pyomeca/ezc3d.git /tmp/ezc3d
           cmake -S /tmp/ezc3d -B /tmp/ezc3d/build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$(brew --prefix)" -DCMAKE_POSITION_INDEPENDENT_CODE=ON
