@@ -1,0 +1,132 @@
+name: Build wheels (fork)
+
+# Builds nimblephysics wheels for Linux x86_64 and macOS arm64 and, for a pushed v* tag,
+# attaches them to a GitHub release of that tag (no PyPI upload, no secrets needed).
+#   git tag v0.10.52.1-bio && git push origin v0.10.52.1-bio
+# A manual run (Actions tab -> Run workflow) only uploads the wheels as workflow artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build-linux-x86_64:
+    name: Linux x86_64 Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    # manylinux_2_28 image with the C++ dependencies (gRPC 1.69, protobuf 29.2, Eigen, assimp, ...)
+    # preinstalled, see ci/manylinux/base/Dockerfile.
+    container: keenon/diffdart:base
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.11"
+            PYTHON_VERSION_CODE: cp311-cp311
+    env:
+      PYTHON: /opt/python/${{ matrix.PYTHON_VERSION_CODE }}/bin/python
+      PYTHON_VERSION_NUMBER: ${{ matrix.python-version }}
+      PYTHON_INCLUDE: /opt/python/${{ matrix.PYTHON_VERSION_CODE }}/include/python${{ matrix.python-version }}/
+      PYTHON_LIB: /opt/python/${{ matrix.PYTHON_VERSION_CODE }}/lib/python${{ matrix.python-version }}
+      LD_LIBRARY_PATH: /usr/local/lib:/usr/local/lib64
+    steps:
+      - uses: actions/checkout@v4
+
+      # The build links a system jsoncpp (dart/CMakeLists.txt), which the image does not have.
+      - name: Install jsoncpp
+        run: |
+          git clone --depth 1 -b 1.9.6 https://github.com/open-source-parsers/jsoncpp.git /tmp/jsoncpp
+          cmake -S /tmp/jsoncpp -B /tmp/jsoncpp/build -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DBUILD_OBJECT_LIBS=OFF \
+            -DJSONCPP_WITH_TESTS=OFF -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+          cmake --build /tmp/jsoncpp/build -j4 --target install
+
+      - name: Install Python build dependencies
+        run: |
+          $PYTHON -m pip install setuptools wheel auditwheel numpy pybind11==2.13.6 pybind11-stubgen==0.16.2
+          # Use the pip pybind11 (same version as the local build) instead of any system one.
+          echo "CMAKE_PREFIX_PATH=$($PYTHON -c 'import os, pybind11; print(os.path.dirname(pybind11.__file__))')" >> $GITHUB_ENV
+
+      - name: Build wheel
+        run: |
+          PATH="$(dirname $PYTHON):$PATH" CPATH="$PYTHON_INCLUDE" $PYTHON setup.py bdist_wheel
+          $PYTHON -m auditwheel repair dist/*.whl --wheel-dir wheelhouse
+          ls -l wheelhouse
+
+      - name: Smoke test
+        run: |
+          $PYTHON -m pip install --no-deps wheelhouse/*.whl
+          cd /tmp && $PYTHON -c "from nimblephysics_libs import _nimblephysics as n; print(n.biomechanics.OpenSimParser)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-linux-x86_64-${{ matrix.PYTHON_VERSION_CODE }}
+          path: wheelhouse/*.whl
+
+  build-macos-arm64:
+    name: macOS arm64 Python ${{ matrix.python-version }}
+    # macos-14 so the wheel gets a macosx_14_0 tag and installs on macOS >= 14.
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11"]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      PYTHON_VERSION_NUMBER: ${{ matrix.python-version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Same Homebrew dependencies as the local build; ezc3d is not in Homebrew.
+      - name: Install dependencies
+        run: |
+          brew install cmake pkgconf boost eigen jsoncpp libccd assimp protobuf grpc abseil re2 c-ares \
+            openssl@3 tinyxml2 urdfdom urdfdom_headers console_bridge ipopt lapack mpfr gmp
+          git clone --depth 1 -b Release_1.5.4 https://github.com/pyomeca/ezc3d.git /tmp/ezc3d
+          cmake -S /tmp/ezc3d -B /tmp/ezc3d/build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$(brew --prefix)" -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+          cmake --build /tmp/ezc3d/build -j4 --target install
+
+      - name: Install Python build dependencies
+        run: |
+          python -m pip install setuptools wheel delocate numpy pybind11==2.13.6 pybind11-stubgen==0.16.2
+          echo "CMAKE_PREFIX_PATH=$(python -c 'import os, pybind11; print(os.path.dirname(pybind11.__file__))'):$(brew --prefix)" >> $GITHUB_ENV
+
+      - name: Build wheel
+        run: |
+          python setup.py bdist_wheel
+          delocate-wheel -w wheelhouse -v --dylibs-only dist/*.whl
+          ls -l wheelhouse
+
+      - name: Smoke test
+        run: |
+          python -m pip install --no-deps wheelhouse/*.whl
+          cd /tmp && python -c "from nimblephysics_libs import _nimblephysics as n; print(n.biomechanics.OpenSimParser)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-macos-arm64-py${{ matrix.python-version }}
+          path: wheelhouse/*.whl
+
+  release:
+    name: Attach wheels to the GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux-x86_64, build-macos-arm64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: wheelhouse
+          merge-multiple: true
+      - run: ls -l wheelhouse
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: wheelhouse/*.whl
