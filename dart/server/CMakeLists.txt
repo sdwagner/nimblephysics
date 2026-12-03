@@ -3,7 +3,8 @@ file(GLOB hdrs "*.hpp")
 file(GLOB srcs "*.cpp")
 dart_add_core_headers(${hdrs})
 dart_add_core_sources(${srcs})
-# jsoncpp.cpp is not compiled here; the system jsoncpp (linked via dart) is used instead
+# jsoncpp comes from the system (find_package(jsoncpp) in dart/CMakeLists.txt); the bundled 1.7.7 copy was
+# removed so its header cannot shadow the system one (mismatched symbols, e.g. StreamWriterBuilder::operator[]).
 dart_add_core_sources("${CMAKE_CURRENT_SOURCE_DIR}/external/base64/base64.cpp")
 
 # Generate header for this namespace
