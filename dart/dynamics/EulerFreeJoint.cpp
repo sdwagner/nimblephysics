@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/dynamics/EulerFreeJoint.hpp"
 
 #include <memory>

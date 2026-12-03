@@ -43,7 +43,7 @@ set(DART_ADDITIONAL_DOCUMENTATION_INSTALL_PATH
 )
 
 set(CMAKE_DEBUG_POSTFIX "d")
-set(CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
+set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 # ===============================================================================
 # Change to C++17 and reduce memory overheads
@@ -69,7 +69,7 @@ if(WIN32)
   set(CMAKE_INSTALL_PREFIX "C:/Golems" CACHE PATH "Install prefix" FORCE)
 endif()
 
-include_directories(SYSTEM "${CMAKE_SOURCE_DIR}/dart/server/external/")
+include_directories(SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/dart/server/external/")
 
 # ===============================================================================
 # Project settings
@@ -377,7 +377,7 @@ get_property(PACKAGE_INCLUDE_DIRS GLOBAL
 
 # Generate the DART CMake Config and version files
 include(CMakePackageConfigHelpers)
-set(DART_CONFIG_IN ${CMAKE_SOURCE_DIR}/cmake/${PROJECT_NAME_UPPERCASE}Config.cmake.in)
+set(DART_CONFIG_IN ${CMAKE_CURRENT_SOURCE_DIR}/cmake/${PROJECT_NAME_UPPERCASE}Config.cmake.in)
 set(DART_CONFIG_OUT ${CMAKE_BINARY_DIR}/${PROJECT_NAME_UPPERCASE}Config.cmake)
 set(DART_VERSION_OUT ${CMAKE_BINARY_DIR}/cmake/${PROJECT_NAME_UPPERCASE}ConfigVersion.cmake)
 
@@ -402,7 +402,7 @@ install(
   DESTINATION "${CONFIG_INSTALL_DIR}")
 
 # Generate the DART pkg-config
-set(PC_CONFIG_IN ${CMAKE_SOURCE_DIR}/cmake/dart.pc.in)
+set(PC_CONFIG_IN ${CMAKE_CURRENT_SOURCE_DIR}/cmake/dart.pc.in)
 set(PC_CONFIG_OUT ${CMAKE_BINARY_DIR}/cmake/dart.pc)
 
 if(DART_VERBOSE)

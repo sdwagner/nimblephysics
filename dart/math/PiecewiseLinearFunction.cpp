@@ -1,5 +1,6 @@
 #include "dart/math/PiecewiseLinearFunction.hpp"
 
+#include <cassert>
 #include <exception>
 
 /* -------------------------------------------------------------------------- *

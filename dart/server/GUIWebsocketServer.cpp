@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/server/GUIWebsocketServer.hpp"
 
 #include <chrono>

@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/utils/amc/Reader.hpp"
 
 namespace Reader {

@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/trajectory/Problem.hpp"
 
 #include <iostream>

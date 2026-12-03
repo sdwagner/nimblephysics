@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/OpenSimParser.hpp"
 
 #include <algorithm>
@@ -407,6 +408,7 @@ OpenSimFile OpenSimParser::parseOsim(
       tinyxml2::XMLElement* dependentCoordinate
           = couplerConstraintCursor->FirstChildElement(
               "dependent_coordinate_name");
+        tinyxml2::XMLElement* scale_factor = couplerConstraintCursor->FirstChildElement("scale_factor");
       if (independentCoordinates != nullptr && dependentCoordinate != nullptr)
       {
         std::string independent(independentCoordinates->GetText());
@@ -415,9 +417,9 @@ OpenSimFile OpenSimParser::parseOsim(
         // We can special case the patella, and only the patella, because it's
         // so tiny
         if ((independent == "knee_angle_r" && dependent == "knee_angle_r_beta")
-            || (independent == "knee_angle_l" && dependent == "knee_angle_l"))
+            || (independent == "knee_angle_l" && dependent == "knee_angle_l_beta"))
         {
-          result.jointsDrivenBy.emplace_back(dependent, independent);
+          result.jointsDrivenBy.emplace_back(std::pair(dependent, independent), std::stof(scale_factor->GetText()));
         }
         else
         {
@@ -5577,20 +5579,77 @@ std::tuple<dynamics::Joint*, dynamics::BodyNode*, Eigen::Vector3s> createJoint(
       }
     }
   }
+    else if (jointType == "FreeJoint")
+    {
+        // Create a EulerFreeJoint
+        dynamics::EulerFreeJoint* eulerFreeJoint = nullptr;
+        dynamics::EulerFreeJoint::Properties props;
+        props.mName = jointName;
+        if (parentBody == nullptr)
+        {
+            auto pair = skel->createJointAndBodyNodePair<dynamics::EulerFreeJoint>(
+                nullptr, props, bodyProps);
+            eulerFreeJoint = pair.first;
+            childBody = pair.second;
+        }
+        else
+        {
+            auto pair
+                = parentBody
+                      ->createChildJointAndBodyNodePair<dynamics::EulerFreeJoint>(
+                          props, bodyProps);
+            eulerFreeJoint = pair.first;
+            childBody = pair.second;
+        }
+        joint = eulerFreeJoint;
+    }
+    else if (jointType == "BallJoint")
+    {
+        // Create a BallJoint
+        dynamics::BallJoint::Properties props;
+        props.mName = jointName;
+        if (parentBody == nullptr)
+        {
+            auto pair = skel->createJointAndBodyNodePair<dynamics::BallJoint>(
+                nullptr, props, bodyProps);
+            joint = pair.first;
+            childBody = pair.second;
+        }
+        else
+        {
+            auto pair
+                = parentBody
+                      ->createChildJointAndBodyNodePair<dynamics::BallJoint>(
+                          props, bodyProps);
+            joint = pair.first;
+            childBody = pair.second;
+        }
+    }
   else if (jointType == "WeldJoint")
   {
     dynamics::WeldJoint::Properties props;
-    props.mName = jointName;
-    auto pair
-        = parentBody->createChildJointAndBodyNodePair<dynamics::WeldJoint>(
-            props, bodyProps);
-    joint = pair.first;
-    childBody = pair.second;
-    std::cout << "WARNING! Creating a WeldJoint as an intermediate "
-                 "(non-root) joint. This will cause the gradient "
-                 "computations to run with slower algorithms. If you find a "
-                 "way to remove this WeldJoint, things should run faster."
-              << std::endl;
+      props.mName = jointName;
+      if (parentBody == nullptr)
+      {
+          auto pair
+              = skel->createJointAndBodyNodePair<dynamics::WeldJoint>(
+                  nullptr, props, bodyProps);
+          joint = pair.first;
+          childBody = pair.second;
+      }
+      else
+      {
+          auto pair
+              = parentBody->createChildJointAndBodyNodePair<dynamics::WeldJoint>(
+                  props, bodyProps);
+          joint = pair.first;
+          childBody = pair.second;
+          std::cout << "WARNING! Creating a WeldJoint as an intermediate "
+                       "(non-root) joint. This will cause the gradient "
+                       "computations to run with slower algorithms. If you find a "
+                       "way to remove this WeldJoint, things should run faster."
+                    << std::endl;
+      }
   }
   else if (jointType == "PinJoint")
   {
@@ -6082,15 +6141,15 @@ OpenSimFile OpenSimParser::readOsim30(
       continue;
     }
     // Skip the kneecaps
-    if (name == "patella_r" || name == "patella_l")
-    {
-      file.ignoredBodies.push_back(name);
-      file.warnings.push_back(
-          "Ignoring body \"" + name
-          + "\" because it is driven by a constrained joint.");
-      bodyCursor = bodyCursor->NextSiblingElement();
-      continue;
-    }
+    // if (name == "patella_r" || name == "patella_l")
+    // {
+    //   file.ignoredBodies.push_back(name);
+    //   file.warnings.push_back(
+    //       "Ignoring body \"" + name
+    //       + "\" because it is driven by a constrained joint.");
+    //   bodyCursor = bodyCursor->NextSiblingElement();
+    //   continue;
+    // }
 
     // Collect any frames that are attached to this body, which may be used for
     // IMUs
@@ -6410,8 +6469,9 @@ void recursiveCreateJoint(
   file.bodyScales[childBody->getName()] = std::get<2>(tuple);
 
   double mass = atof(bodyNode->FirstChildElement("mass")->GetText());
-  Eigen::Vector3s massCenter
-      = readVec3(bodyNode->FirstChildElement("mass_center"));
+    Eigen::Vector3s massCenter = Eigen::Vector3s::Zero();
+    if (bodyNode->FirstChildElement("mass_center") != nullptr)
+        massCenter = readVec3(bodyNode->FirstChildElement("mass_center"));
   Eigen::Vector6s inertia = readVec6(bodyNode->FirstChildElement("inertia"));
   if (mass <= 0)
   {
@@ -6497,11 +6557,11 @@ OpenSimFile OpenSimParser::readOsim40(
     std::string name(bodyCursor->Attribute("name"));
     // std::cout << name << std::endl;
 
-    if (name == "patella_r" || name == "patella_l")
-    {
-      bodyCursor = bodyCursor->NextSiblingElement();
-      continue;
-    }
+    // if (name == "patella_r" || name == "patella_l")
+    // {
+    //   bodyCursor = bodyCursor->NextSiblingElement();
+    //   continue;
+    // }
 
     // Collect any frames that are attached to this body, which may be used for
     // IMUs
@@ -6672,13 +6732,13 @@ OpenSimFile OpenSimParser::readOsim40(
       parentName = parentName.substr(3);
     }
 
-    if (name == "patellofemoral_r" || name == "patellofemoral_l"
-        || childName == "/bodyset/patella_r"
-        || childName == "/bodyset/patella_l")
-    {
-      jointCursor = jointCursor->NextSiblingElement();
-      continue;
-    }
+    // if (name == "patellofemoral_r" || name == "patellofemoral_l"
+    //     || childName == "/bodyset/patella_r"
+    //     || childName == "/bodyset/patella_l")
+    // {
+    //   jointCursor = jointCursor->NextSiblingElement();
+    //   continue;
+    // }
 
     OpenSimJointXML& joint = jointLookupMap[name];
     joint.name = name;

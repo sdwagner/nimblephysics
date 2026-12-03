@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/DynamicsFitter.hpp"
 
 #include <algorithm>

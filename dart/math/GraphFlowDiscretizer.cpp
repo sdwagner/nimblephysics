@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/math/GraphFlowDiscretizer.hpp"
 
 #include <deque>

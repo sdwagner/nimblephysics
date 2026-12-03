@@ -93,7 +93,7 @@ class CMakeBuild(build_ext):
                 machine = platform.machine()
                 if machine == "x86_64":
                     cmake_args += ['-DCMAKE_OSX_ARCHITECTURES=x86_64']
-            build_args += ['--', '-j2']
+            build_args += ['--', '-j4']
 
         env = os.environ.copy()
         env['CXXFLAGS'] = '{} -DVERSION_INFO=\\"{}\\"'.format(env.get('CXXFLAGS', ''),

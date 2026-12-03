@@ -1,3 +1,4 @@
+#include <cassert>
 /**
  * Original version:
  * https://github.com/pyomeca/ezc3d/blob/dev/src/modules/ForcePlatforms.cpp

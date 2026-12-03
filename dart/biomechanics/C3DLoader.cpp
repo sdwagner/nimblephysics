@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/C3DLoader.hpp"
 
 #include <algorithm> // std::sort

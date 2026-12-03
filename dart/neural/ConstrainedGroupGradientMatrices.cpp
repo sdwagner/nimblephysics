@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/neural/ConstrainedGroupGradientMatrices.hpp"
 
 #include <iostream>

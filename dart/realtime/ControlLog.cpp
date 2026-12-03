@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/realtime/ControlLog.hpp"
 
 namespace dart {

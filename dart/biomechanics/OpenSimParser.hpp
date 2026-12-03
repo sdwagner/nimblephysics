@@ -46,7 +46,7 @@ struct OpenSimFile
 
   std::vector<std::string> warnings;
   std::vector<std::string> ignoredBodies;
-  std::vector<std::pair<std::string, std::string>> jointsDrivenBy;
+  std::vector<std::pair<std::pair<std::string, std::string>, float>> jointsDrivenBy;
 
   OpenSimFile();
   OpenSimFile(dynamics::SkeletonPtr skeleton, dynamics::MarkerMap markersMap);

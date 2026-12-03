@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/math/MultivariateGaussian.hpp"
 
 #include <algorithm>

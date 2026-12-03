@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/MarkerFitter.hpp"
 
 #include <fstream>
@@ -4549,7 +4550,7 @@ MarkerInitialization MarkerFitter::getInitialization(
         markerIsAnatomical,
         markerObservations,
         newClip,
-        mHeightPrior);
+        mHeightPrior, params.dontRescaleBodies);
     initializer.runFullPipeline();
 
     // For now, we're just going to use the poses and scales, and then leave the

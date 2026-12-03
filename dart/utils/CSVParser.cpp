@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/utils/CSVParser.hpp"
 
 #include "dart/common/Uri.hpp"

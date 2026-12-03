@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/dynamics/EllipsoidJoint.hpp"
 
 #include <memory>

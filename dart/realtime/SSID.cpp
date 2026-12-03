@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/realtime/SSID.hpp"
 
 #include <thread>

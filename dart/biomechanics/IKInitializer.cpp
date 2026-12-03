@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/IKInitializer.hpp"
 
 #include <algorithm>
@@ -674,17 +675,17 @@ IKInitializer::IKInitializer(
 /// the public fields of this class
 void IKInitializer::runFullPipeline(bool logOutput)
 {
-  prescaleBasedOnAnatomicalMarkers();
+  //prescaleBasedOnAnatomicalMarkers();
 
   // Use MDS, despite its many flaws, to arrive at decent initial guesses for
   // joint centers that we can use to center the subsequent least-squares fits
   // if a joint doesn't move very much during a trial (like if your arms are at
   // your side during a whole trial).
-  closedFormMDSJointCenterSolver();
+  //closedFormMDSJointCenterSolver();
   // Use the pivot finding, where there is the huge wealth of marker information
   // (3+ markers on adjacent body segments) to make it possible
-  closedFormPivotFindingJointCenterSolver();
-  recenterAxisJointsBasedOnBoneAngles();
+  //closedFormPivotFindingJointCenterSolver();
+  //recenterAxisJointsBasedOnBoneAngles();
 
   // Fill in the parts of the body scales and poses that we can in closed form
   estimateGroupScalesClosedForm();
@@ -2168,7 +2169,10 @@ s_t IKInitializer::recenterAxisJointsBasedOnBoneAngles(bool logOutput)
 void IKInitializer::estimateGroupScalesClosedForm(bool log)
 {
   if (mDontRescale)
+  {
+    mGroupScales = mSkel->getGroupScales();
     return;
+  }
 
   Eigen::VectorXs originalPose = mSkel->getPositions();
   Eigen::VectorXs originalBodyScales = mSkel->getBodyScales();
@@ -2429,36 +2433,36 @@ s_t IKInitializer::estimatePosesWithIK(bool logOutput)
 
       // 1.2. Convert the visible joints over into pointers to the ball joints
       // skeleton
-      std::vector<dynamics::Joint*> joints;
-      std::vector<std::vector<int>> jointClusters;
-      std::vector<Eigen::Vector3s> jointPoses;
-      for (int i = 0; i < mStackedJoints.size(); i++)
-      {
-        if (mJointCenters[t].count(mStackedJoints[i]->name))
-        {
-          jointPoses.push_back(mJointCenters[t][mStackedJoints[i]->name]);
-          std::vector<int> clusterIndices;
-          for (dynamics::Joint* joint : mStackedJoints[i]->joints)
-          {
-            clusterIndices.push_back(joints.size());
-            joints.push_back(skelBallJoints->getJoint(joint->getName()));
-          }
-          jointClusters.push_back(clusterIndices);
-        }
-      }
-      Eigen::VectorXs jointClusterTarget
-          = Eigen::VectorXs::Zero(joints.size() * 3);
-      for (int i = 0; i < joints.size(); i++)
-      {
-        jointClusterTarget.segment<3>(i * 3) = jointPoses[i];
-      }
+      // std::vector<dynamics::Joint*> joints;
+      // std::vector<std::vector<int>> jointClusters;
+      // std::vector<Eigen::Vector3s> jointPoses;
+      // for (int i = 0; i < mStackedJoints.size(); i++)
+      // {
+      //   if (mJointCenters[t].count(mStackedJoints[i]->name))
+      //   {
+      //     jointPoses.push_back(mJointCenters[t][mStackedJoints[i]->name]);
+      //     std::vector<int> clusterIndices;
+      //     for (dynamics::Joint* joint : mStackedJoints[i]->joints)
+      //     {
+      //       clusterIndices.push_back(joints.size());
+      //       joints.push_back(skelBallJoints->getJoint(joint->getName()));
+      //     }
+      //     jointClusters.push_back(clusterIndices);
+      //   }
+      // }
+      // Eigen::VectorXs jointClusterTarget
+      //     = Eigen::VectorXs::Zero(joints.size() * 3);
+      // for (int i = 0; i < joints.size(); i++)
+      // {
+      //   jointClusterTarget.segment<3>(i * 3) = jointPoses[i];
+      // }
 
       // 1.3. Solve the actual IK
       math::solveIK(
           mSkel->convertPositionsToBallSpace(lastPose),
           mSkel->getPositionUpperLimits(),
           mSkel->getPositionLowerLimits(),
-          markerTarget.size() + jointClusterTarget.size(),
+          markerTarget.size(),// + jointClusterTarget.size(),
           [&](const Eigen::VectorXs& pos, bool clamp) {
             // 1.3.1. Set poses on the ball joint skeleton, by default not
             // clamping to limits
@@ -2488,44 +2492,44 @@ s_t IKInitializer::estimatePosesWithIK(bool logOutput)
                 = skelBallJoints
                       ->getMarkerWorldPositionsJacobianWrtJointPositions(
                           markers);
-            for (int i = 0; i < anatomicalMarkers.size(); i++)
-            {
-              if (!anatomicalMarkers[i])
-              {
-                diff.segment(i * 3, 3) *= 0.1;
-                jac.block(i * 3, 0, 3, jac.cols()) *= 0.1;
-              }
-            }
+            // for (int i = 0; i < anatomicalMarkers.size(); i++)
+            // {
+            //   if (!anatomicalMarkers[i])
+            //   {
+            //     diff.segment(i * 3, 3) *= 0.1;
+            //     jac.block(i * 3, 0, 3, jac.cols()) *= 0.1;
+            //   }
+            // }
 
             // 1.3.2.2. Next we need to compute the joint cluster error, and
             // joint cluster Jacobian
-            Eigen::VectorXs jointPositions
-                = skelBallJoints->getJointWorldPositions(joints);
-            Eigen::MatrixXs jointJacobian
-                = skelBallJoints
-                      ->getJointWorldPositionsJacobianWrtJointPositions(joints);
-            jac.block(
-                   markerPositions.size(),
-                   0,
-                   jointClusters.size() * 3,
-                   jac.cols())
-                .setZero();
-            for (int i = 0; i < jointClusters.size(); i++)
-            {
-              int clusterRow = markerPositions.size() + i * 3;
-              Eigen::Vector3s clusterCenter = Eigen::Vector3s::Zero();
-              for (int j : jointClusters[i])
-              {
-                clusterCenter += jointPositions.segment<3>(j * 3)
-                                 / jointClusters[i].size();
-                jac.block(clusterRow, 0, 3, jac.cols())
-                    += jointJacobian.block(j * 3, 0, 3, jac.cols())
-                       / jointClusters[i].size();
-              }
-              Eigen::Vector3s clusterTarget
-                  = jointClusterTarget.segment<3>(i * 3);
-              diff.segment<3>(clusterRow) = clusterCenter - clusterTarget;
-            }
+            // Eigen::VectorXs jointPositions
+            //     = skelBallJoints->getJointWorldPositions(joints);
+            // Eigen::MatrixXs jointJacobian
+            //     = skelBallJoints
+            //           ->getJointWorldPositionsJacobianWrtJointPositions(joints);
+            // jac.block(
+            //        markerPositions.size(),
+            //        0,
+            //        jointClusters.size() * 3,
+            //        jac.cols())
+            //     .setZero();
+            // for (int i = 0; i < jointClusters.size(); i++)
+            // {
+            //   int clusterRow = markerPositions.size() + i * 3;
+            //   Eigen::Vector3s clusterCenter = Eigen::Vector3s::Zero();
+            //   for (int j : jointClusters[i])
+            //   {
+            //     clusterCenter += jointPositions.segment<3>(j * 3)
+            //                      / jointClusters[i].size();
+            //     jac.block(clusterRow, 0, 3, jac.cols())
+            //         += jointJacobian.block(j * 3, 0, 3, jac.cols())
+            //            / jointClusters[i].size();
+            //   }
+            //   Eigen::Vector3s clusterTarget
+            //       = jointClusterTarget.segment<3>(i * 3);
+            //   diff.segment<3>(clusterRow) = clusterCenter - clusterTarget;
+            // }
           },
           [&](Eigen::Ref<Eigen::VectorXs> pos) {
             pos = skelBallJoints->getRandomPose();
@@ -2574,36 +2578,36 @@ s_t IKInitializer::estimatePosesWithIK(bool logOutput)
 
             // 2.2. Convert the visible joints over into pointers to the ball
             // joints skeleton
-            std::vector<dynamics::Joint*> joints;
-            std::vector<std::vector<int>> jointClusters;
-            std::vector<Eigen::Vector3s> jointPoses;
-            for (int i = 0; i < mStackedJoints.size(); i++)
-            {
-              if (mJointCenters[t].count(mStackedJoints[i]->name))
-              {
-                jointPoses.push_back(mJointCenters[t][mStackedJoints[i]->name]);
-                std::vector<int> clusterIndices;
-                for (dynamics::Joint* joint : mStackedJoints[i]->joints)
-                {
-                  clusterIndices.push_back(joints.size());
-                  joints.push_back(skel->getJoint(joint->getName()));
-                }
-                jointClusters.push_back(clusterIndices);
-              }
-            }
-            Eigen::VectorXs jointClusterTarget
-                = Eigen::VectorXs::Zero(joints.size() * 3);
-            for (int i = 0; i < joints.size(); i++)
-            {
-              jointClusterTarget.segment<3>(i * 3) = jointPoses[i];
-            }
+            // std::vector<dynamics::Joint*> joints;
+            // std::vector<std::vector<int>> jointClusters;
+            // std::vector<Eigen::Vector3s> jointPoses;
+            // for (int i = 0; i < mStackedJoints.size(); i++)
+            // {
+            //   if (mJointCenters[t].count(mStackedJoints[i]->name))
+            //   {
+            //     jointPoses.push_back(mJointCenters[t][mStackedJoints[i]->name]);
+            //     std::vector<int> clusterIndices;
+            //     for (dynamics::Joint* joint : mStackedJoints[i]->joints)
+            //     {
+            //       clusterIndices.push_back(joints.size());
+            //       joints.push_back(skel->getJoint(joint->getName()));
+            //     }
+            //     jointClusters.push_back(clusterIndices);
+            //   }
+            // }
+            // Eigen::VectorXs jointClusterTarget
+            //     = Eigen::VectorXs::Zero(joints.size() * 3);
+            // for (int i = 0; i < joints.size(); i++)
+            // {
+            //   jointClusterTarget.segment<3>(i * 3) = jointPoses[i];
+            // }
 
             // 2.3. Solve the actual IK
             s_t ikLoss = math::solveIK(
                 skel->getPositions(),
                 skel->getPositionUpperLimits(),
                 skel->getPositionLowerLimits(),
-                markerTarget.size() + jointClusterTarget.size(),
+                markerTarget.size(),// + jointClusterTarget.size(),
                 [&](const Eigen::VectorXs& pos, bool clamp) {
                   // 2.3.1. Set poses on the ball joint skeleton, by default not
                   // clamping to limits
@@ -2630,44 +2634,44 @@ s_t IKInitializer::estimatePosesWithIK(bool logOutput)
                   jac.block(0, 0, markerPositions.size(), jac.cols())
                       = skel->getMarkerWorldPositionsJacobianWrtJointPositions(
                           markers);
-                  for (int i = 0; i < anatomicalMarkers.size(); i++)
-                  {
-                    if (!anatomicalMarkers[i])
-                    {
-                      diff.segment(i * 3, 3) *= 0.1;
-                      jac.block(i * 3, 0, 3, jac.cols()) *= 0.1;
-                    }
-                  }
+                  // for (int i = 0; i < anatomicalMarkers.size(); i++)
+                  // {
+                  //   if (!anatomicalMarkers[i])
+                  //   {
+                  //     diff.segment(i * 3, 3) *= 0.1;
+                  //     jac.block(i * 3, 0, 3, jac.cols()) *= 0.1;
+                  //   }
+                  // }
 
                   // 2.3.2.2. Next we need to compute the joint cluster error,
                   // and joint cluster Jacobian
-                  Eigen::VectorXs jointPositions
-                      = skel->getJointWorldPositions(joints);
-                  Eigen::MatrixXs jointJacobian
-                      = skel->getJointWorldPositionsJacobianWrtJointPositions(
-                          joints);
-                  jac.block(
-                         markerPositions.size(),
-                         0,
-                         jointClusters.size() * 3,
-                         jac.cols())
-                      .setZero();
-                  for (int i = 0; i < jointClusters.size(); i++)
-                  {
-                    int clusterRow = markerPositions.size() + i * 3;
-                    Eigen::Vector3s clusterCenter = Eigen::Vector3s::Zero();
-                    for (int j : jointClusters[i])
-                    {
-                      clusterCenter += jointPositions.segment<3>(j * 3)
-                                       / jointClusters[i].size();
-                      jac.block(clusterRow, 0, 3, jac.cols())
-                          += jointJacobian.block(j * 3, 0, 3, jac.cols())
-                             / jointClusters[i].size();
-                    }
-                    Eigen::Vector3s clusterTarget
-                        = jointClusterTarget.segment<3>(i * 3);
-                    diff.segment<3>(clusterRow) = clusterCenter - clusterTarget;
-                  }
+                  // Eigen::VectorXs jointPositions
+                  //     = skel->getJointWorldPositions(joints);
+                  // Eigen::MatrixXs jointJacobian
+                  //     = skel->getJointWorldPositionsJacobianWrtJointPositions(
+                  //         joints);
+                  // jac.block(
+                  //        markerPositions.size(),
+                  //        0,
+                  //        jointClusters.size() * 3,
+                  //        jac.cols())
+                  //     .setZero();
+                  // for (int i = 0; i < jointClusters.size(); i++)
+                  // {
+                  //   int clusterRow = markerPositions.size() + i * 3;
+                  //   Eigen::Vector3s clusterCenter = Eigen::Vector3s::Zero();
+                  //   for (int j : jointClusters[i])
+                  //   {
+                  //     clusterCenter += jointPositions.segment<3>(j * 3)
+                  //                      / jointClusters[i].size();
+                  //     jac.block(clusterRow, 0, 3, jac.cols())
+                  //         += jointJacobian.block(j * 3, 0, 3, jac.cols())
+                  //            / jointClusters[i].size();
+                  //   }
+                  //   Eigen::Vector3s clusterTarget
+                  //       = jointClusterTarget.segment<3>(i * 3);
+                  //   diff.segment<3>(clusterRow) = clusterCenter - clusterTarget;
+                  // }
                 },
                 [&](Eigen::Ref<Eigen::VectorXs> pos) {
                   pos = skel->getRandomPose();

@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/dynamics/CustomJoint.hpp"
 
 #include <limits>

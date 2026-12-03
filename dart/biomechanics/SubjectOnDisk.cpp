@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/SubjectOnDisk.hpp"
 
 #include <cmath>

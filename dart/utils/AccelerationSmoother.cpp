@@ -1,3 +1,4 @@
+#include <cassert>
 #include "AccelerationSmoother.hpp"
 
 #include <iostream>

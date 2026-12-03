@@ -1,3 +1,4 @@
+#include <cassert>
 /*
  * This file is adapted from the original in OpenSim, originally under the
  * Apache license, and is included in Nimble under the MIT license.

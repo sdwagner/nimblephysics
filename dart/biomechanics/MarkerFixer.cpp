@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/MarkerFixer.hpp"
 
 #include <algorithm>

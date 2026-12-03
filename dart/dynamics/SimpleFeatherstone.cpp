@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/dynamics/SimpleFeatherstone.hpp"
 
 #include "dart/dynamics/BodyNode.hpp"

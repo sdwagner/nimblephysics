@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/ForcePlate.hpp"
 
 #include <fstream>

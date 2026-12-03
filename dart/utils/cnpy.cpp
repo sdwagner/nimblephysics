@@ -1,3 +1,4 @@
+#include <cassert>
 // Copyright (C) 2011  Carl Rogers
 // Released under MIT License
 // license available in LICENSE file, or at

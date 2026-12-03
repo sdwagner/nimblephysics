@@ -7,7 +7,7 @@
 # This file is provided under the "BSD-style" License
 
 # find_package(Protobuf "5.29.2" EXACT REQUIRED)
-find_package(Protobuf REQUIRED)
+find_package(Protobuf CONFIG REQUIRED)
 
 message(STATUS "Protobuf_LIBRARIES: ${Protobuf_LIBRARIES}")
 

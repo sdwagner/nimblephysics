@@ -79,7 +79,7 @@ add_subdirectory(proto)
 add_subdirectory(biomechanics)
 add_subdirectory(exo)
 
-set(DART_CONFIG_HPP_IN ${CMAKE_SOURCE_DIR}/dart/config.hpp.in)
+set(DART_CONFIG_HPP_IN ${CMAKE_CURRENT_SOURCE_DIR}/config.hpp.in)
 set(DART_CONFIG_HPP_OUT ${CMAKE_BINARY_DIR}/dart/config.hpp)
 
 if(DART_VERBOSE)
@@ -116,14 +116,20 @@ dart_add_library(dart ${dart_core_headers} ${dart_core_sources})
 target_include_directories(dart BEFORE
   PUBLIC
   ${Protobuf_INCLUDE_DIRS}
-  $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}>
-  $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/..>
   $<INSTALL_INTERFACE:include>
 )
+target_include_directories(dart SYSTEM PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/server/external>
+)
+find_package(jsoncpp REQUIRED)
 target_link_libraries(dart
   PUBLIC
   ${CMAKE_DL_LIBS}
+  jsoncpp_lib
   ${PROJECT_NAME}-external-odelcpsolver
+  tinyxml2::tinyxml2
   Eigen3::Eigen
   ccd
   assimp

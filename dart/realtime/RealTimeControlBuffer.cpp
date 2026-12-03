@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/realtime/RealTimeControlBuffer.hpp"
 
 #include <iostream>

@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/biomechanics/SkeletonConverter.hpp"
 
 #include <unordered_map>

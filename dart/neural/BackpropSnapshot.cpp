@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/neural/BackpropSnapshot.hpp"
 
 #include <array>

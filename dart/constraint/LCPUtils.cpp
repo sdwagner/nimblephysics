@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/constraint/LCPUtils.hpp"
 
 #include <iostream>

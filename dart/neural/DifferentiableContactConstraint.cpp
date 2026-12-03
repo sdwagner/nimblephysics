@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/neural/DifferentiableContactConstraint.hpp"
 
 #include "dart/collision/Contact.hpp"

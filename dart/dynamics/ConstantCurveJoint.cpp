@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/dynamics/ConstantCurveJoint.hpp"
 
 #include <memory>

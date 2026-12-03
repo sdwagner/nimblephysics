@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/trajectory/TrajectoryRollout.hpp"
 
 #include <sstream>

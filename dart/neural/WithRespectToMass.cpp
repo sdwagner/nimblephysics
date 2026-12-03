@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/neural/WithRespectToMass.hpp"
 
 #include "dart/dynamics/BodyNode.hpp"

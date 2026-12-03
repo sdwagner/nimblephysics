@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/trajectory/IPOptShotWrapper.hpp"
 
 #include <chrono>

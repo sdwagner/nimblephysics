@@ -1,3 +1,4 @@
+#include <cassert>
 #include "dart/realtime/VectorLog.hpp"
 
 namespace dart {

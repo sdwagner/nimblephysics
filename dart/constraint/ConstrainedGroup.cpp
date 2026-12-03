@@ -1,3 +1,4 @@
+#include <cassert>
 /*
  * Copyright (c) 2011-2019, The DART development contributors
  * All rights reserved.

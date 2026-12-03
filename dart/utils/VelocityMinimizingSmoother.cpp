@@ -1,3 +1,4 @@
+#include <cassert>
 #include "VelocityMinimizingSmoother.hpp"
 
 #include <iostream>
